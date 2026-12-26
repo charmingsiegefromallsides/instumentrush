@@ -38,6 +38,7 @@ window.SaxBuilder = (() => {
 
   function create(prefix, opts = {}) {
     const readOnly = !!opts.readOnly;
+    const solo = !!opts.solo; // owns the keyboard (arrows, Space); the MIDI Mixer editors share it
     const el = id => document.getElementById(prefix + "-" + id);
     const all = sel => document.querySelectorAll(`#${prefix}-${sel}`);
 
@@ -85,6 +86,24 @@ window.SaxBuilder = (() => {
         if (n.midi < inst.low || n.midi > inst.high) return null;
         return n;
       } catch (e) { return null; }
+    }
+
+    // The note `midi` sounds, spelled to suit the key; otherwise sharps going
+    // up and flats going down.
+    function spell(midi, dir) {
+      const inst = SaxInstrument.get();
+      if (midi < inst.low || midi > inst.high) return null;
+      const km = keyMap(), around = Math.floor(midi / 12) - 1;
+      const find = accFor => {
+        for (const letter of T.LETTERS) {
+          for (const octave of [around - 1, around, around + 1]) {
+            const n = T.noteByName(letter + (accFor(letter) || "") + octave);
+            if (n.midi === midi) return n;
+          }
+        }
+        return null;
+      };
+      return find(l => km[l]) || find(() => null) || find(() => (dir > 0 ? "#" : "b"));
     }
 
     function render() {
@@ -269,6 +288,7 @@ window.SaxBuilder = (() => {
     function onMove(ev) {
       if (playing || !editMode) return;
       const p = svgPoint(ev);
+      if (overNote(p.x)) { onLeave(); return; } // a click here selects instead of adding
       const step = stepFromY(p.y);
       if (step === ghostStep && ghostG) return;
       ghostStep = step;
@@ -282,31 +302,33 @@ window.SaxBuilder = (() => {
       if (ghostG) { ghostG.remove(); ghostG = null; ghostStep = null; }
     }
 
+    // Which note column x falls in (notes are DX apart).
+    const columnAt = x => Math.round((x - fx()) / DX);
+    // Is x over (or before) an existing note? Only clicks past the last note add.
+    const overNote = x => track.length > 0 && columnAt(x) < track.length;
+
+    // Light the toolbar back up with the settings for the next note added.
+    function showTools() {
+      all("durs button").forEach(x => x.classList.toggle("sel", x.dataset.dur === curDur));
+      all("accs button").forEach(x => x.classList.toggle("sel", (x.dataset.acc || null) === curAcc));
+    }
+
+    // A left click on an existing note (anywhere in its column) selects it, in
+    // either mode; right click deletes it. In edit mode, a left click past the
+    // last note adds one.
     function onClick(ev) {
       if (playing) return;
-      const g = ev.target.closest("g[data-index]");
-      const onNote = g && ev.target.tagName !== "svg";
+      const p = svgPoint(ev), col = columnAt(p.x);
+      const onItem = col >= 0 && col < track.length;
 
-      if (!editMode) {
-        // select mode: highlight (and play) a note without changing it
-        selectNote(onNote ? +g.dataset.index : -1);
+      if (!editMode || overNote(p.x)) {
+        selectNote(onItem ? col : -1);
         if (opts.onSelect) opts.onSelect(selectedIdx);
         return;
       }
-
-      // edit mode: click a note to delete it, click empty staff to add one
-      if (onNote) {
-        const idx = +g.dataset.index;
-        pushHistory();
-        track.splice(idx, 1);
-        if (selectedIdx === idx) selectedIdx = -1;
-        else if (selectedIdx > idx) selectedIdx--;
-        render();
-        return;
-      }
-      const p = svgPoint(ev);
       const n = noteAt(stepFromY(p.y), curAcc);
       if (!n) return;
+      if (selectedIdx >= 0) { selectedIdx = -1; showTools(); }
       pushHistory();
       const name = n.letter + (n.acc || "") + n.octave, prev = track[track.length - 1];
       track.push({ name, dur: curDur, ...(curDot ? { dot: true } : {}) });
@@ -316,24 +338,53 @@ window.SaxBuilder = (() => {
       }
       A.playNote(n.midi, { dur: 0.3, vel: 0.5 });
       render();
-      scrollToEnd();
+      reveal(track.length); // the next slot; no jump if it is already on screen
     }
 
-    // Move the selected note up/down one staff step (keeps its accidental).
+    // Right click deletes the note under the pointer. A selection elsewhere stays
+    // on its note. Off the notes, the browser menu opens as usual.
+    function onRightClick(ev) {
+      const col = columnAt(svgPoint(ev).x);
+      if (col < 0 || col >= track.length) return;
+      ev.preventDefault();
+      if (playing) return;
+      pushHistory();
+      track.splice(col, 1);
+      if (selectedIdx === col) { selectedIdx = -1; showTools(); }
+      else if (selectedIdx > col) selectedIdx--;
+      render();
+    }
+
+    // Delete the selected note or rest, then select its neighbour: the one before
+    // (Backspace) or the one that slides into its place (Delete / the button).
+    function removeSelected(back) {
+      if (readOnly || playing || !track[selectedIdx]) return;
+      pushHistory();
+      track.splice(selectedIdx, 1);
+      selectedIdx = Math.min(back ? Math.max(0, selectedIdx - 1) : selectedIdx, track.length - 1);
+      render();
+      if (selectedIdx >= 0) { syncToolbar(track[selectedIdx]); reveal(selectedIdx); }
+    }
+
+    // Move the selected note up/down a half step.
     function moveSelected(dir) {
       if (readOnly || selectedIdx < 0) return;
       const it = track[selectedIdx];
       if (!it || it.rest) return;
-      const cur = T.noteByName(it.name);
-      const keyAcc = keyMap()[cur.letter] || null;
-      const keep = (cur.acc || null) === keyAcc ? null : (cur.acc || "n"); // key-following notes keep following the key
-      const next = noteAt(cur.step + dir, keep);
+      const next = spell(T.noteByName(it.name).midi + dir, dir);
       if (!next) return; // would leave the instrument's range
       pushHistory();
       it.name = next.letter + (next.acc || "") + next.octave;
       render();
+      syncToolbar(it);
       A.playNote(next.midi, { dur: 0.35, vel: 0.5 });
-      scrollToSelected();
+      reveal(selectedIdx);
+    }
+
+    function playSelected() {
+      const it = track[selectedIdx];
+      if (playing || !it || it.rest) return;
+      A.playNote(T.noteByName(it.name).midi, { dur: 0.6, vel: 0.55 });
     }
 
     // Select the previous/next item (works in any mode; wraps nothing).
@@ -435,6 +486,15 @@ window.SaxBuilder = (() => {
       scrollToSelected();
     }
 
+    // Scroll just enough to show column `idx`; stay put if it is already visible.
+    function reveal(idx) {
+      const wrap = el("scroll");
+      if (!wrap) return;
+      const x = fx() + idx * DX;
+      if (x - DX < wrap.scrollLeft) wrap.scrollLeft = Math.max(0, x - DX);
+      else if (x + DX > wrap.scrollLeft + wrap.clientWidth) wrap.scrollLeft = x + DX - wrap.clientWidth;
+    }
+
     function scrollToEnd() {
       const wrap = el("scroll");
       if (wrap) wrap.scrollLeft = wrap.scrollWidth;
@@ -463,10 +523,14 @@ window.SaxBuilder = (() => {
     // by restoring the previous snapshot — not just popping the final note.
     function undo() {
       if (readOnly || playing || !history.length) return;
+      const before = track;
       track = history.pop();
       selectedIdx = -1;
       render();
-      scrollToEnd();
+      // show what changed, without jumping to the end
+      let i = 0;
+      while (i < track.length && i < before.length && JSON.stringify(track[i]) === JSON.stringify(before[i])) i++;
+      reveal(i);
     }
 
     function clearAll() {
@@ -689,22 +753,42 @@ window.SaxBuilder = (() => {
       scrollToSelected();
     }
 
-    // C toggles select/edit mode; ↑/↓ move pitch and ←/→ step, but only while
-    // a note is selected so a host (the MIDI Mixer) can use the arrows otherwise.
+    // C toggles select/edit mode; ←/→ step between notes, ↑/↓ move the selected
+    // one a half step, Space plays it. Unless `solo`, the arrows only act while a
+    // note is selected so a host (the MIDI Mixer) can use them otherwise.
     function onKeyDown(ev) {
-      if (!active || readOnly || ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      if (!active || readOnly || ev.ctrlKey || ev.metaKey || ev.altKey) return;
       const a = document.activeElement;
       const typing = a && (a.tagName === "TEXTAREA" || a.tagName === "SELECT" || a.isContentEditable ||
         (a.tagName === "INPUT" && !["range", "checkbox", "radio", "button", "submit"].includes(a.type)));
       if (typing) return;
+      if (ev.key === "ArrowLeft" || ev.key === "ArrowRight") { // may be held down
+        if (!track.length || (!solo && selectedIdx < 0)) return;
+        step(ev.key === "ArrowRight" ? 1 : -1);
+        ev.preventDefault();
+        return;
+      }
+      if (ev.key === " " && solo && selectedIdx >= 0) {
+        if (!ev.repeat) playSelected();
+        ev.preventDefault();
+        return;
+      }
+      if (ev.repeat) { // don't let a held ↑/↓ scroll the page
+        if (selectedIdx >= 0 && (ev.key === "ArrowUp" || ev.key === "ArrowDown")) ev.preventDefault();
+        return;
+      }
       if (ev.key === "c" || ev.key === "C") { setMode(!editMode); ev.preventDefault(); return; }
+      // Backspace is Undo in the MIDI Mixer, so there only Delete removes a note
+      if ((ev.key === "Delete" || (ev.key === "Backspace" && solo)) && selectedIdx >= 0) {
+        removeSelected(ev.key === "Backspace");
+        ev.preventDefault();
+        return;
+      }
       if (ev.key === ".") { toggleDot(); ev.preventDefault(); return; }
       if (ev.key === "t" || ev.key === "T") { toggleTie(); ev.preventDefault(); return; }
       if (selectedIdx < 0) return;
       if (ev.key === "ArrowUp") { moveSelected(1); ev.preventDefault(); }
       else if (ev.key === "ArrowDown") { moveSelected(-1); ev.preventDefault(); }
-      else if (ev.key === "ArrowLeft") { step(-1); ev.preventDefault(); }
-      else if (ev.key === "ArrowRight") { step(1); ev.preventDefault(); }
     }
 
     function init() {
@@ -713,6 +797,7 @@ window.SaxBuilder = (() => {
       svg.addEventListener("mousemove", onMove);
       svg.addEventListener("mouseleave", onLeave);
       svg.addEventListener("click", onClick);
+      if (!readOnly) svg.addEventListener("contextmenu", onRightClick);
 
       all("durs button").forEach(b =>
         b.addEventListener("click", () => {
@@ -744,6 +829,7 @@ window.SaxBuilder = (() => {
         el("key").value = "0";
         el("key").addEventListener("change", () => { setKey(el("key").value); el("key").blur(); });
       }
+      on("remove", "click", () => removeSelected(false));
       on("undo", "click", undo);
       on("clear", "click", clearAll);
       on("play", "click", () => playing ? stop() : play());
@@ -763,6 +849,9 @@ window.SaxBuilder = (() => {
       on("load", "change", ev => load(ev.target.value));
       on("delete", "click", removeSaved);
       if (!readOnly) document.addEventListener("keydown", onKeyDown);
+      if (solo) { // a clicked button must not keep focus, or Space presses it again
+        el("staff").closest(".tab").addEventListener("click", ev => ev.target.closest("button")?.blur());
+      }
       setMode(false); // start in select mode
       refreshLoadList();
     }
@@ -788,7 +877,7 @@ window.SaxBuilder = (() => {
     };
   }
 
-  const main = create("tb");
+  const main = create("tb", { solo: true });
   main.create = create;
   return main;
 })();

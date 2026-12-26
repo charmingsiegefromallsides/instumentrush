@@ -6,7 +6,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Sax Rush — Learn Alto Saxophone</title>
-<link rel="stylesheet" href="css/style.css?v=20261226a">
+<link rel="stylesheet" href="css/style.css?v=20261226f">
 </head>
 <body>
   <header>
@@ -55,7 +55,7 @@
 
   <!-- ============ TAB 2: Fingering chart ============ -->
   <section id="tab-chart" class="tab">
-    <p class="subtitle">Hover any note to see the fingering — click (or press <kbd>Space</kbd>) to hear it, arrow keys to step through</p>
+    <p class="subtitle">Hover any note to see the fingering. Click it to hear it and keep it shown. <kbd>←</kbd>/<kbd>→</kbd> step through notes, <kbd>↑</kbd>/<kbd>↓</kbd> other fingerings, <kbd>Space</kbd> replays.</p>
     <div class="chart-layout">
       <div class="chart-left">
         <div class="staff-card scroll-x" id="fc-scroll">
@@ -66,11 +66,14 @@
           <label class="check"><input type="checkbox" id="fc-toggle"> Naturals only</label>
           <label class="check"><input type="checkbox" data-letters-toggle> Show note letters</label>
           <button class="btn" id="fc-play">🔊 Hear this note</button>
+          <span class="alt-legend">has another fingering</span>
         </div>
       </div>
       <aside class="fing-panel staff-card">
         <div class="fing-name" id="fc-name">–</div>
+        <div class="variants" id="fc-variants" role="group" aria-label="Fingering"></div>
         <svg id="fc-diagram" viewBox="0 0 210 470"></svg>
+        <div class="fing-diff" id="fc-diff">Orange: solid = press, dashed = lift</div>
         <div class="fing-desc" id="fc-desc"></div>
         <div class="fing-alt" id="fc-alt"></div>
       </aside>
@@ -101,7 +104,7 @@
 
   <!-- ============ TAB 3: Track builder ============ -->
   <section id="tab-build" class="tab">
-    <p class="subtitle"><strong>Select mode</strong>: click a note to select it, then <kbd>↑</kbd>/<kbd>↓</kbd> to move its pitch. Press <kbd>C</kbd> (or the button) for <strong>Edit mode</strong>: click the staff to add notes, click a note to delete it. <kbd>Undo</kbd> reverses your last change. <strong>•</strong> (<kbd>.</kbd>) dots a note, <strong>Tie</strong> (<kbd>T</kbd>) joins a note to the next one of the same pitch, and pairs of eighths beam together automatically. Pick a <strong>Key</strong> to get the key signature.</p>
+    <p class="subtitle"><strong>Left-click</strong> a note to select it. <strong>Right-click</strong> a note to delete it. With a note selected, <kbd>←</kbd>/<kbd>→</kbd> move between notes, <kbd>↑</kbd>/<kbd>↓</kbd> raise or lower it a half step, <kbd>Space</kbd> plays it, and <kbd>Delete</kbd> / <kbd>Backspace</kbd> removes it. To add notes, press <kbd>C</kbd> (or the button) for <strong>Edit mode</strong> and left-click past the last note. <kbd>Undo</kbd> reverses your last change. <strong>•</strong> (<kbd>.</kbd>) dots a note, <strong>Tie</strong> (<kbd>T</kbd>) joins a note to the next one of the same pitch, and pairs of eighths beam together automatically. Pick a <strong>Key</strong> to get the key signature.</p>
     <div class="toolbar">
       <div class="tool-group">
         <button id="tb-mode" class="btn" title="Toggle Select / Edit mode (shortcut: C)">🖱 Select mode</button>
@@ -130,6 +133,7 @@
         <button data-letters-toggle title="Show the note letter inside each notehead">Aa Letters</button>
       </div>
       <div class="tool-group">
+        <button id="tb-remove" title="Delete the selected note (Delete or Backspace)">✕ Note</button>
         <button id="tb-rest" title="Insert rest">𝄽 Rest</button>
         <button id="tb-undo" title="Remove last">↩ Undo</button>
         <button id="tb-clear" title="Clear all">🗑 Clear</button>
@@ -237,6 +241,7 @@
           <select id="mb-out-key" title="Key signature"></select>
         </div>
         <div class="tool-group">
+          <button id="mb-out-remove" title="Delete the selected note (Delete)">✕ Note</button>
           <button id="mb-out-rest" title="Insert rest">𝄽 Rest</button>
           <button id="mb-out-undo" title="Undo last change (Backspace)">↩ Undo</button>
           <button id="mb-out-clear" title="Clear all">🗑 Clear</button>
@@ -259,7 +264,7 @@
         <button class="btn" id="mb-out-delete">✕ Delete saved</button>
       </div>
       <p class="hint"><kbd>Space</kbd> play/pause the MIDI track · <kbd>↑</kbd>/<kbd>↓</kbd> switch track from the start · <kbd>Ctrl</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> switch track to the same bar &amp; note within it (keeps playing) · <kbd>←</kbd>/<kbd>→</kbd> step notes · <kbd>Ctrl</kbd>+<kbd>←</kbd>/<kbd>→</kbd> previous/next bar · <kbd>S</kbd> copy note · <kbd>D</kbd> copy bar · <kbd>F</kbd> copy whole track · <kbd>⌫</kbd> undo. Notes you've copied get a green band.
-        Once you select a note in <em>your</em> track, the arrows edit it (↑/↓ pitch, ←/→ step) and <kbd>C</kbd> toggles Edit mode, just like the Track Builder.</p>
+        Once you select a note in <em>your</em> track, the arrows edit it (↑/↓ pitch, ←/→ step) right-click or <kbd>Delete</kbd> removes it, and <kbd>C</kbd> toggles Edit mode, just like the Track Builder.</p>
     </div>
     <div class="message" id="mb-status"></div>
   </section>
@@ -349,20 +354,20 @@
     </div>
   </section>
 
-  <script src="js/theory.js?v=20261226a"></script>
-  <script src="js/audio.js?v=20261226a"></script>
-  <script src="js/staff.js?v=20261226a"></script>
-  <script src="js/ratings.js?v=20261226a"></script>
-  <script src="js/fingering.js?v=20261226a"></script>
-  <script src="js/songs.js?v=20261226a"></script>
-  <script src="js/scales.js?v=20261226a"></script>
-  <script src="js/octaves.js?v=20261226a"></script>
-  <script src="js/learner.js?v=20261226a"></script>
-  <script src="js/chart.js?v=20261226a"></script>
-  <script src="js/builder.js?v=20261226a"></script>
-  <script src="js/midilib.js?v=20261226a"></script>
-  <script src="js/midibuilder.js?v=20261226a"></script>
-  <script src="js/player.js?v=20261226a"></script>
-  <script src="js/main.js?v=20261226a"></script>
+  <script src="js/theory.js?v=20261226f"></script>
+  <script src="js/audio.js?v=20261226f"></script>
+  <script src="js/staff.js?v=20261226f"></script>
+  <script src="js/ratings.js?v=20261226f"></script>
+  <script src="js/fingering.js?v=20261226f"></script>
+  <script src="js/songs.js?v=20261226f"></script>
+  <script src="js/scales.js?v=20261226f"></script>
+  <script src="js/octaves.js?v=20261226f"></script>
+  <script src="js/learner.js?v=20261226f"></script>
+  <script src="js/chart.js?v=20261226f"></script>
+  <script src="js/builder.js?v=20261226f"></script>
+  <script src="js/midilib.js?v=20261226f"></script>
+  <script src="js/midibuilder.js?v=20261226f"></script>
+  <script src="js/player.js?v=20261226f"></script>
+  <script src="js/main.js?v=20261226f"></script>
 </body>
 </html>

@@ -15,30 +15,33 @@
     { id: "palmD",  label: "D",   x: 26,  y: 44,  shape: "oval" },
     { id: "palmEb", label: "E♭",  x: 48,  y: 32,  shape: "oval" },
     { id: "palmF",  label: "F",   x: 70,  y: 46,  shape: "oval" },
+    { id: "frontF", label: "F",   x: 118, y: 68,  shape: "small" },
     { id: "oct",    label: "oct", x: 52,  y: 96,  shape: "thumb" },
     { id: "L1",     label: "1",   x: 118, y: 96,  shape: "main" },
     { id: "bis",    label: "bis", x: 118, y: 122, shape: "small" },
     { id: "L2",     label: "2",   x: 118, y: 148, shape: "main" },
     { id: "L3",     label: "3",   x: 118, y: 200, shape: "main" },
-    { id: "LpGs",   label: "G♯",  x: 168, y: 224, shape: "pinky" },
-    { id: "LpCs",   label: "C♯",  x: 158, y: 242, shape: "pinky" },
-    { id: "LpB",    label: "B",   x: 168, y: 260, shape: "pinky" },
-    { id: "LpBb",   label: "B♭",  x: 178, y: 278, shape: "pinky" },
+    // left pinky table, laid out as on the horn: G♯ / low B + low C♯ / low B♭
+    { id: "LpGs",   label: "G♯",  x: 170, y: 227, shape: "table", d: "M148 235 V229 Q148 216 170 216 Q192 216 192 229 V235 Z" },
+    { id: "LpB",    label: "B",   x: 158.5, y: 246, shape: "table", d: "M148 237 H169 V255 H148 Z" },
+    { id: "LpCs",   label: "C♯",  x: 181.5, y: 246, shape: "table", d: "M171 237 H192 V255 H171 Z" },
+    { id: "LpBb",   label: "B♭",  x: 170, y: 265, shape: "table", d: "M148 257 H192 V263 Q192 276 170 276 Q148 276 148 263 Z" },
     { id: "sideE",  label: "E",   x: 58,  y: 268, shape: "side" },
     { id: "sideC",  label: "C",   x: 58,  y: 298, shape: "side" },
     { id: "sideBb", label: "B♭",  x: 58,  y: 328, shape: "side" },
     { id: "R1",     label: "1",   x: 118, y: 300, shape: "main" },
     { id: "R2",     label: "2",   x: 118, y: 352, shape: "main" },
     { id: "R3",     label: "3",   x: 118, y: 404, shape: "main" },
+    { id: "sideFs", label: "F♯",  x: 90,  y: 378, shape: "small" },
     { id: "RpEb",   label: "E♭",  x: 168, y: 424, shape: "pinky" },
     { id: "RpC",    label: "C",   x: 168, y: 444, shape: "pinky" }
   ];
 
   const SAX_LOW = {
-    58: ["L1", "L2", "L3", "R1", "R2", "R3", "LpBb"],
-    59: ["L1", "L2", "L3", "R1", "R2", "R3", "LpB"],
+    58: ["L1", "L2", "L3", "R1", "R2", "R3", "LpBb", "RpC"],
+    59: ["L1", "L2", "L3", "R1", "R2", "R3", "LpB", "RpC"],
     60: ["L1", "L2", "L3", "R1", "R2", "R3", "RpC"],
-    61: ["L1", "L2", "L3", "R1", "R2", "R3", "LpCs"],
+    61: ["L1", "L2", "L3", "R1", "R2", "R3", "LpCs", "RpC"],
     62: ["L1", "L2", "L3", "R1", "R2", "R3"],
     63: ["L1", "L2", "L3", "R1", "R2", "R3", "RpEb"],
     64: ["L1", "L2", "L3", "R1", "R2"],
@@ -60,17 +63,38 @@
   SAX_FINGERINGS[88] = ["oct", "palmD", "palmEb", "sideE"];
   SAX_FINGERINGS[89] = ["oct", "palmD", "palmEb", "palmF", "sideE"];
 
-  const SAX_ALTS = {
-    70: "Alt: side B♭, or 1 + R1 (“one and one”)",
-    82: "Alt: oct + side B♭, or oct + 1 + R1",
-    72: "Alt: 1 + side C",
-    84: "Alt: oct + 1 + side C",
-    66: "Alt: L1-2-3 + R3",
-    78: "Alt: oct + L1-2-3 + R3"
-  };
+  // Alternate fingerings ("shortcuts") per written note. The first entry of each
+  // list is the standard one above; `when` says what it is handy for.
+  const SAX_VARIANTS = {};
+  function variants(midi, label, when, alts) {
+    SAX_VARIANTS[midi] = [{ label, keys: SAX_FINGERINGS[midi], when }, ...alts];
+  }
+  const alt = (label, keys, when) => ({ label, keys, when });
+  for (const [midi, oct] of [[66, []], [78, ["oct"]]]) { // F♯
+    variants(midi, "Standard", "", [
+      alt("Side F♯", [...oct, "L1", "L2", "L3", "R1", "sideFs"], "Quick F to F♯ moves, like chromatic runs.")
+    ]);
+  }
+  for (const [midi, oct] of [[70, []], [82, ["oct"]]]) { // B♭
+    variants(midi, "Bis", "When there is no B♮ next to it, as in flat keys.", [
+      alt("Side B♭", [...oct, "L1", "L2", "sideBb"], "Scales and chromatic runs, or when B♮ is next to it."),
+      alt("1 and 1", [...oct, "L1", "R1"], "Moving to or from F or F♯.")
+    ]);
+  }
+  for (const [midi, oct] of [[72, []], [84, ["oct"]]]) { // C
+    variants(midi, "Standard", "", [
+      alt("Side C", [...oct, "L1", "sideC"], "Quick moves between B and C.")
+    ]);
+  }
+  variants(88, "Standard", "", [
+    alt("Front E", ["oct", "frontF", "L2", "L3"], "Fast passages around high C.")
+  ]);
+  variants(89, "Standard", "", [
+    alt("Front F", ["oct", "frontF", "L2"], "Fast passages around high C.")
+  ]);
 
-  function saxDescribe(midi) {
-    const keys = SAX_FINGERINGS[midi];
+  function saxDescribe(midi, variant) {
+    const keys = variant ? variant.keys : SAX_FINGERINGS[midi];
     if (!keys) return "";
     if (!keys.length) return "All keys open";
     const parts = [];
@@ -83,16 +107,20 @@
     const extras = {
       LpGs: "G♯ key", LpCs: "low C♯", LpB: "low B", LpBb: "low B♭",
       RpEb: "low E♭", RpC: "low C", palmD: "palm D", palmEb: "palm E♭",
-      palmF: "palm F", sideE: "side E", sideC: "side C", sideBb: "side B♭"
+      palmF: "palm F", sideE: "side E", sideC: "side C", sideBb: "side B♭",
+      sideFs: "side F♯", frontF: "front F"
     };
     for (const k of keys) if (extras[k]) parts.push(extras[k]);
     return parts.join(" + ");
   }
 
-  function saxRender(svg, midi) {
+  // With a variant, keys that differ from the standard fingering are drawn orange:
+  // solid = press it as well, dashed outline = leave it up.
+  function saxRender(svg, midi, variant) {
     svg.setAttribute("viewBox", "0 0 210 470");
     svg.innerHTML = "";
-    const pressed = new Set(SAX_FINGERINGS[midi] || []);
+    const standard = new Set(SAX_FINGERINGS[midi] || []);
+    const pressed = variant ? new Set(variant.keys) : standard;
     el("line", { x1: 118, y1: 80, x2: 118, y2: 420, stroke: "var(--staffline)", "stroke-width": 1, opacity: 0.35 }, svg);
     const lab = (x, y, txt) => {
       const t = el("text", { x, y, "font-size": 11, fill: "var(--muted)", "text-anchor": "middle", "font-family": "inherit" }, svg);
@@ -102,21 +130,25 @@
     lab(58, 250, "side keys");
     for (const k of SAX_KEYS) {
       const on = pressed.has(k.id);
-      const fill = on ? "var(--accent)" : "var(--keyoff)";
-      const stroke = on ? "var(--accent)" : "var(--keyline)";
+      const changed = on !== standard.has(k.id);
+      const color = changed ? "var(--alt)" : "var(--accent)";
+      const fill = on ? color : "var(--keyoff)";
+      const stroke = on || changed ? color : "var(--keyline)";
       if (k.shape === "main") el("ellipse", { cx: k.x, cy: k.y, rx: 16, ry: 16, fill, stroke, "stroke-width": 2 }, svg);
       else if (k.shape === "small") el("circle", { cx: k.x, cy: k.y, r: 7, fill, stroke, "stroke-width": 2 }, svg);
       else if (k.shape === "thumb") el("circle", { cx: k.x, cy: k.y, r: 10, fill, stroke, "stroke-width": 2 }, svg);
       else if (k.shape === "oval") el("ellipse", { cx: k.x, cy: k.y, rx: 8, ry: 16, fill, stroke, "stroke-width": 2 }, svg);
+      else if (k.shape === "table") el("path", { d: k.d, fill, stroke, "stroke-width": 2, "stroke-linejoin": "round" }, svg);
       else if (k.shape === "side") el("rect", { x: k.x - 8, y: k.y - 13, width: 16, height: 26, rx: 6, fill, stroke, "stroke-width": 2 }, svg);
       else el("rect", { x: k.x - 21, y: k.y - 8, width: 42, height: 16, rx: 7, fill, stroke, "stroke-width": 2 }, svg);
-      const isBig = k.shape === "main" || k.shape === "thumb" || k.shape === "pinky";
+      const isBig = k.shape === "main" || k.shape === "thumb" || k.shape === "pinky" || k.shape === "table";
       const t = el("text", {
         x: k.x, y: k.y, "text-anchor": "middle", "dominant-baseline": "central",
         "font-size": isBig ? 12 : 9, "font-weight": 600, "font-family": "inherit",
         fill: on ? "#fff" : "var(--muted)", "pointer-events": "none"
       }, svg);
       t.textContent = k.label;
+      if (changed && !on) t.previousSibling.setAttribute("stroke-dasharray", "4 3");
     }
   }
 
@@ -266,7 +298,7 @@
     altosax: {
       id: "altosax", label: "Alto Sax", emoji: "🎷", low: 58, high: 89,
       fingerings: SAX_FINGERINGS, render: saxRender, describe: saxDescribe,
-      alt: m => SAX_ALTS[m] || "",
+      alt: () => "", variants: m => SAX_VARIANTS[m] || [],
       synth: { mult: 3.2, max: 5200, wave2: "triangle" },
       ...buildRange(58, 89)
     },
@@ -314,8 +346,9 @@
 
   // Facade used by chart + player — always the current instrument
   window.SaxFingering = {
-    render: (svg, midi) => DEFS[currentId].render(svg, midi),
-    describe: midi => DEFS[currentId].describe(midi),
-    alt: midi => DEFS[currentId].alt(midi)
+    render: (svg, midi, variant) => DEFS[currentId].render(svg, midi, variant),
+    describe: (midi, variant) => DEFS[currentId].describe(midi, variant),
+    alt: midi => DEFS[currentId].alt(midi),
+    variants: midi => (DEFS[currentId].variants ? DEFS[currentId].variants(midi) : [])
   };
 })();

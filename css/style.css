@@ -10,6 +10,7 @@
   --panel: #22263400;
   --keyoff: #f1ece0;
   --keyline: #b7ad98;
+  --alt: #e07b12;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body {
@@ -131,6 +132,16 @@ kbd { background: #262a3a; border: 1px solid #3a3f55; border-radius: 4px; paddin
 .fing-name { font-size: 1.6rem; font-weight: 700; margin-bottom: 6px; }
 .fing-desc { font-size: 0.85rem; text-align: center; margin-top: 8px; line-height: 1.45; }
 .fing-alt { font-size: 0.78rem; color: #6b6f80; text-align: center; margin-top: 6px; font-style: italic; }
+.variants { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; margin-bottom: 6px; }
+.variants button {
+  font: inherit; font-size: 0.8rem; font-weight: 600; color: var(--ink);
+  background: var(--keyoff); border: 1px solid var(--keyline); border-radius: 999px;
+  padding: 3px 10px; cursor: pointer;
+}
+.variants button.sel { color: #fff; background: var(--accent); border-color: var(--accent); }
+.fing-diff { font-size: 0.75rem; font-weight: 600; color: var(--alt); margin-top: 6px; }
+.alt-legend { color: var(--muted); font-size: 0.85rem; }
+.alt-legend::before { content: "●"; color: var(--alt); margin-right: 6px; }
 .chart-controls { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
 .check { color: var(--muted); font-size: 0.9rem; display: flex; gap: 6px; align-items: center; cursor: pointer; }
 
