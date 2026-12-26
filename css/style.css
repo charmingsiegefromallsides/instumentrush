@@ -62,7 +62,8 @@ nav#tabs button.active { background: var(--accent); color: #fff; border-color: v
 .streak-hot { color: var(--good); }
 @keyframes pop { 50% { transform: scale(1.35); } }
 
-.ln-controls { display: flex; justify-content: center; margin: 0 0 14px; }
+.ln-controls { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 20px; margin: 0 0 14px; }
+.octave-chips small { margin-left: 6px; font-weight: 400; opacity: 0.7; }
 .switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; }
 .switch input { position: absolute; opacity: 0; width: 0; height: 0; }
 .switch .slider {
@@ -130,7 +131,7 @@ kbd { background: #262a3a; border: 1px solid #3a3f55; border-radius: 4px; paddin
 .fing-name { font-size: 1.6rem; font-weight: 700; margin-bottom: 6px; }
 .fing-desc { font-size: 0.85rem; text-align: center; margin-top: 8px; line-height: 1.45; }
 .fing-alt { font-size: 0.78rem; color: #6b6f80; text-align: center; margin-top: 6px; font-style: italic; }
-.chart-controls { display: flex; gap: 16px; align-items: center; margin-top: 12px; }
+.chart-controls { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
 .check { color: var(--muted); font-size: 0.9rem; display: flex; gap: 6px; align-items: center; cursor: pointer; }
 
 /* ---------- guitar scales ---------- */

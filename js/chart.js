@@ -3,13 +3,13 @@ window.SaxChart = (() => {
   const T = SaxTheory, ST = SaxStaff, A = SaxAudio, F = SaxFingering;
   const Y_E4 = 200, FIRST_X = 140, DX = 36;
   let svg, staff, active = false;
-  let pool = [], hits = [], selected = -1, naturalsOnly = false;
+  let pool = [], hits = [], selected = -1, naturalsOnly = false, octaves;
 
   const $ = id => document.getElementById(id);
 
   function rebuild() {
     const inst = SaxInstrument.get();
-    pool = naturalsOnly ? inst.naturals : inst.chromatic;
+    pool = octaves.filter(naturalsOnly ? inst.naturals : inst.chromatic);
     const width = FIRST_X + pool.length * DX + 20;
     svg.setAttribute("viewBox", `0 0 ${width} 300`);
     svg.style.width = width + "px";
@@ -50,6 +50,15 @@ window.SaxChart = (() => {
     }
   }
 
+  // Rebuild, staying on the same note if it is still shown (otherwise the first one).
+  function rebuildKeeping() {
+    const midi = pool[selected] ? pool[selected].midi : null;
+    const inst = SaxInstrument.get();
+    const next = octaves.filter(naturalsOnly ? inst.naturals : inst.chromatic);
+    selected = Math.max(next.findIndex(n => n.midi >= midi), 0);
+    rebuild();
+  }
+
   function onKeyDown(ev) {
     if (!active || ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey) return;
     if (ev.key === "ArrowRight") { select(selected + 1, true); ev.preventDefault(); }
@@ -61,12 +70,12 @@ window.SaxChart = (() => {
     svg = $("fc-staff");
     $("fc-toggle").addEventListener("change", ev => {
       naturalsOnly = ev.target.checked;
-      selected = 0;
-      rebuild();
+      rebuildKeeping();
     });
     $("fc-play").addEventListener("click", () => select(selected, true));
     document.addEventListener("keydown", onKeyDown);
-    SaxInstrument.onChange(() => { selected = 2; rebuild(); });
+    octaves = SaxOctaves.create($("fc-octaves"), "saxtrainer.octave.chart", rebuildKeeping);
+    SaxInstrument.onChange(() => { octaves.refresh(); selected = 2; rebuild(); });
     selected = 2; // C4 area to start
     rebuild();
   }

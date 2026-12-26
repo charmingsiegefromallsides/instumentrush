@@ -6,7 +6,7 @@ window.SaxLearner = (() => {
   let staff, notes = [], groups = [], current = 0;
   let streak = 0, best = 0, correct = 0, attempts = 0;
   let roundOver = false, cheatOn = false, labelsOn = false;
-  let svg, active = false;
+  let svg, active = false, octaves;
 
   const $ = id => document.getElementById(id);
   const NOTE_DX = (1136 - FIRST_X - 20) / (NOTE_COUNT - 1);
@@ -16,11 +16,11 @@ window.SaxLearner = (() => {
     current = 0;
     notes = [];
     let prev = null;
-    const pool = SaxInstrument.get().naturals;
+    const pool = octaves.filter(SaxInstrument.get().naturals);
     for (let i = 0; i < NOTE_COUNT; i++) {
       let n;
       do { n = pool[Math.floor(Math.random() * pool.length)]; }
-      while (prev && n.step === prev.step);
+      while (prev && pool.length > 1 && n.step === prev.step);
       notes.push(n);
       prev = n;
     }
@@ -175,7 +175,8 @@ window.SaxLearner = (() => {
     document.addEventListener("keydown", onKeyDown);
     document.addEventListener("keyup", onKeyUp);
     window.addEventListener("blur", () => setCheat(false));
-    SaxInstrument.onChange(() => newRound());
+    octaves = SaxOctaves.create($("ln-octaves"), "saxtrainer.octave.learn", () => newRound());
+    SaxInstrument.onChange(() => { octaves.refresh(); newRound(); });
     const cb = $("ln-labels");
     if (cb) {
       labelsOn = ST.lettersOn();
